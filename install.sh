@@ -155,15 +155,56 @@ install_tools() {
         else
             brew install hashcat
         fi
-        
+
         print_message "Installing hcxtools..."
         if brew list hcxtools &> /dev/null; then
             brew upgrade hcxtools || true
+        elif brew install hcxtools 2>/dev/null; then
+            print_success "hcxtools installed via Homebrew."
         else
-            brew install hcxtools
+            print_warning "brew install hcxtools failed."
+            print_warning "Upstream hcxtools dropped macOS support, and Homebrew's formula"
+            print_warning "now hard-requires Linux (depends_on :linux) — it will never"
+            print_warning "install via brew on this Mac. Building hcxpcapngtool from source"
+            print_warning "instead (the conversion tool itself still builds and runs fine"
+            print_warning "on macOS; only the brew formula refuses to offer it)."
+            install_hcxtools_from_source || print_error "hcxtools setup failed — see README.md 'hcxtools on macOS'."
         fi
-        
+
         print_success "Tools installed successfully."
+    fi
+}
+
+# Build hcxpcapngtool (and hcxhash2cap) from source on macOS.
+#
+# Homebrew's hcxtools formula added `depends_on :linux` after upstream marked
+# macOS "Unsupported" in its README. In practice hcxpcapngtool itself — the
+# only tool from hcxtools AirJack actually uses — still compiles and runs
+# correctly on macOS; only Homebrew's formula-level gate blocks it. This
+# mirrors the existing zizzania source-build path above.
+install_hcxtools_from_source() {
+    print_message "Installing hcxtools build dependencies (pkgconf, openssl, curl, zlib-ng-compat)..."
+    brew install pkgconf openssl@4 curl zlib-ng-compat || true
+
+    SRC_DIR="$TEMP_DIR/hcxtools"
+    if [ ! -d "$SRC_DIR" ]; then
+        print_message "Cloning hcxtools..."
+        git clone --depth 1 https://github.com/ZerBea/hcxtools.git "$SRC_DIR"
+    fi
+
+    export PKG_CONFIG_PATH="$(brew --prefix openssl@4)/lib/pkgconfig:$(brew --prefix curl)/lib/pkgconfig:$(brew --prefix zlib-ng-compat)/lib/pkgconfig:$PKG_CONFIG_PATH"
+
+    print_message "Building hcxpcapngtool..."
+    make -C "$SRC_DIR" hcxpcapngtool hcxhash2cap
+
+    if [ -x "$SRC_DIR/hcxpcapngtool" ]; then
+        sudo mkdir -p "$INSTALL_DIR"
+        sudo install -m 755 "$SRC_DIR/hcxpcapngtool" "$INSTALL_DIR/hcxpcapngtool"
+        [ -x "$SRC_DIR/hcxhash2cap" ] && sudo install -m 755 "$SRC_DIR/hcxhash2cap" "$INSTALL_DIR/hcxhash2cap"
+        print_success "hcxpcapngtool built and installed at $INSTALL_DIR/hcxpcapngtool"
+    else
+        print_error "Failed to build hcxpcapngtool from source."
+        return 1
     fi
 }
 
