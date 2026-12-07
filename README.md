@@ -252,8 +252,30 @@ The launcher automatically handles Python selection.
 
 **Solution Option 3**: Install PyObjC for your Python
 
+Use `requirements.txt` rather than a bare `pip install`, so you get its
+version pin (see below):
+
 ```bash
-pip3 install pyobjc-framework-CoreWLAN pyobjc-framework-CoreLocation
+/usr/bin/python3 -m pip install --user -r requirements.txt
+```
+
+A bare `pip3 install pyobjc-framework-CoreWLAN pyobjc-framework-CoreLocation`
+pulls in `pyobjc-core` with no version constraint. On the macOS Command Line
+Tools Python (3.9), that can resolve to `pyobjc-core` 12.0, which is a
+**yanked** release with no prebuilt wheel for cp39 — pip falls back to
+building it from source, where current Clang promotes a warning in
+`objc_support.m` (`-Wdefault-const-init-var-unsafe`) to a hard error, so the
+build fails (slowly, after linking several test bundles first).
+`requirements.txt` already pins `pyobjc-core<12` on Python < 3.10 to avoid
+this, which is also what `install.sh` uses.
+
+If you ever do need to let `pyobjc-core` build from source (e.g. a future
+yanked release, or no wheel for your exact macOS/arch), disable `-Werror`
+for the build instead of fighting the pin:
+
+```bash
+CFLAGS="-Wno-error=default-const-init-var-unsafe -Wno-error" \
+    /usr/bin/python3 -m pip install --user pyobjc-core
 ```
 
 ---

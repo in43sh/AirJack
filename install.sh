@@ -44,10 +44,19 @@ get_target_python() {
 
 # Install one or more pip packages for the given interpreter, tolerating
 # PEP 668 "externally managed" environments.
+#
+# CFLAGS defensively disables -Werror for any C extension pip ends up
+# building from source here. requirements.txt pins pyobjc-core<12 to avoid
+# that on Python < 3.10, but if pip ever still falls back to a source build
+# (a future yanked release, a platform/arch with no prebuilt wheel), current
+# Clang promotes a warning in pyobjc-core's objc_support.m
+# (-Wdefault-const-init-var-unsafe) to a hard error and the build fails.
 pip_install_for() {
     local py=$1; shift
-    "$py" -m pip install --user "$@" \
-        || "$py" -m pip install --user --break-system-packages "$@"
+    CFLAGS="${CFLAGS:-} -Wno-error=default-const-init-var-unsafe -Wno-error" \
+        "$py" -m pip install --user "$@" \
+        || CFLAGS="${CFLAGS:-} -Wno-error=default-const-init-var-unsafe -Wno-error" \
+           "$py" -m pip install --user --break-system-packages "$@"
 }
 
 # Function to print colored messages
