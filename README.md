@@ -11,7 +11,7 @@ This tool is provided for **EDUCATIONAL PURPOSES ONLY**. Only use AirJack on net
 ## Features
 
 - Scan for nearby Wi-Fi networks
-- Capture WPA/WPA2 handshakes 
+- Capture WPA/WPA2 handshakes
 - Perform dictionary or brute-force attacks
 - Configurable via command line or config files
 - Detailed logging and verbose mode
@@ -19,22 +19,26 @@ This tool is provided for **EDUCATIONAL PURPOSES ONLY**. Only use AirJack on net
 ## Requirements
 
 ### System Requirements
+
 - macOS (uses CoreWLAN and CoreLocation)
 - Python 3.7+
 
 ### External Dependencies
+
 These tools must be installed separately:
+
 - [AirSnare](https://github.com/rtulke/airsnare) - WPA handshake capture tool (recommended)
 - [hashcat](https://hashcat.net/hashcat/) - Password recovery utility
-- [hcxpcapngtool](https://github.com/ZerBea/hcxtools) - Conversion tool for handshake captures
-
+- [hcxpcapngtool](https://github.com/ZerBea/hcxtools) - Conversion tool for handshake captures (upstream dropped macOS support — see [hcxtools on macOS](#7-hcxtools-on-macos) if `brew install hcxtools` fails)
 
 ### Quick Setup (macOS)
+
 ```bash
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/rtulke/AirJack/main/install.sh)"
 ```
 
 ### Python Dependencies
+
 ```
 pip install -r requirements.txt
 ```
@@ -42,6 +46,7 @@ pip install -r requirements.txt
 ## Manuel Installation (macOS)
 
 1. Clone the repository and install virutal python environment:
+
 ```bash
 git clone https://github.com/rtulke/AirJack.git
 cd AirJack
@@ -49,22 +54,30 @@ python3 -m venv venv
 source venv/bin/activate
 ```
 
-2. Install Python dependencies:
+1. Install Python dependencies:
+
 ```bash
 pip install -r requirements.txt
 ```
 
-3. Install external tools:
+1. Install external tools:
+
 ```bash
 # Install Homebrew if not already installed
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 
-# Install AirSnare (capture backend), hashcat and hcxtools
+# Install AirSnare (capture backend) and hashcat
 brew tap rtulke/airsnare
-brew install airsnare hashcat hcxtools
+brew install airsnare hashcat
+
+# hcxtools (hcxpcapngtool) — Homebrew's formula now requires Linux, so this
+# will fail on macOS. See "hcxtools on macOS" below for a source-build
+# workaround; install.sh does this automatically when brew install fails.
+brew install hcxtools
 ```
 
-4. Setup system wide
+1. Setup system wide
+
 ```bash
 # Copy AirJack script to `/usr/local/bin/airjack`
 sudo cp airjack.py /usr/local/bin/airjack
@@ -92,11 +105,13 @@ $ man airjack
 ### Basic Usage
 
 **Recommended (uses launcher script):**
+
 ```bash
 ./airjack
 ```
 
 **Or directly with Python:**
+
 ```bash
 # On macOS 15+ (Sequoia), use system Python:
 /usr/bin/python3 airjack.py
@@ -106,6 +121,7 @@ python3 airjack.py
 ```
 
 This will:
+
 1. Scan for available networks
 2. Allow you to select a target network
 3. Capture a handshake
@@ -163,6 +179,7 @@ Misc Options:
 ### Configuration File
 
 AirJack supports configuration files in INI format. The tool checks for configuration in this order:
+
 1. Custom config specified with `-c/--config`
 2. User config at `~/.airjack.conf`
 3. System config at `/etc/airjack.conf`
@@ -219,20 +236,46 @@ verbose = false
 **Cause:** You're using a non-system Python (e.g., from Homebrew or python.org) which doesn't have access to macOS frameworks by default.
 
 **Solution Option 1** (Recommended): Use the launcher script
+
 ```bash
 ./airjack
 ```
+
 The launcher automatically handles Python selection.
 
 **Solution Option 2**: Use system Python directly
+
 ```bash
 /usr/bin/python3 -m pip install prettytable pyfiglet
 /usr/bin/python3 airjack.py
 ```
 
 **Solution Option 3**: Install PyObjC for your Python
+
+Use `requirements.txt` rather than a bare `pip install`, so you get its
+version pin (see below):
+
 ```bash
-pip3 install pyobjc-framework-CoreWLAN pyobjc-framework-CoreLocation
+/usr/bin/python3 -m pip install --user -r requirements.txt
+```
+
+A bare `pip3 install pyobjc-framework-CoreWLAN pyobjc-framework-CoreLocation`
+pulls in `pyobjc-core` with no version constraint. On the macOS Command Line
+Tools Python (3.9), that can resolve to `pyobjc-core` 12.0, which is a
+**yanked** release with no prebuilt wheel for cp39 — pip falls back to
+building it from source, where current Clang promotes a warning in
+`objc_support.m` (`-Wdefault-const-init-var-unsafe`) to a hard error, so the
+build fails (slowly, after linking several test bundles first).
+`requirements.txt` already pins `pyobjc-core<12` on Python < 3.10 to avoid
+this, which is also what `install.sh` uses.
+
+If you ever do need to let `pyobjc-core` build from source (e.g. a future
+yanked release, or no wheel for your exact macOS/arch), disable `-Werror`
+for the build instead of fighting the pin:
+
+```bash
+CFLAGS="-Wno-error=default-const-init-var-unsafe -Wno-error" \
+    /usr/bin/python3 -m pip install --user pyobjc-core
 ```
 
 ---
@@ -244,6 +287,7 @@ pip3 install pyobjc-framework-CoreWLAN pyobjc-framework-CoreLocation
 **Solutions:**
 
 **For "Already Denied" errors:**
+
 1. Open **System Settings** -> **Privacy & Security** -> **Location Services**
 2. Find your terminal app (Terminal.app or iTerm2)
 3. Enable location services for it
@@ -258,6 +302,7 @@ macOS 15 has significant changes to Location Services that affect Python scripts
 **Root Cause:** When using a Python virtual environment (venv), the Python process runs under your terminal app (iTerm2, Terminal.app, etc.), NOT as the Python shown in Location Services. macOS 15 removed the "+" button to manually add apps, making it impossible to add terminal apps to Location Services.
 
 **Solution 1: Use the Launcher Script (Easiest)**
+
 ```bash
 ./airjack  # Automatically uses system Python on macOS 15+
 ```
@@ -265,6 +310,7 @@ macOS 15 has significant changes to Location Services that affect Python scripts
 The launcher script automatically detects your macOS version and uses the appropriate Python.
 
 **Solution 2: Use System Python Directly**
+
 ```bash
 # Instead of using venv Python:
 source venv/bin/activate
@@ -275,18 +321,21 @@ python airjack.py  # Won't work - runs under terminal, no Location Services
 ```
 
 **Setup for System Python:**
+
 ```bash
 # Install dependencies for system Python (one-time)
 /usr/bin/python3 -m pip install --user prettytable pyfiglet
 ```
 
 **Why This Works:**
+
 - System Python (`/usr/bin/python3`) has its own entry in Location Services
 - Virtual environment Python inherits terminal app's permissions (which don't exist)
 - Using system Python bypasses the terminal app permission requirement
 
 **Alternative (if system Python doesn't work):**
 Try resetting Location Services for your terminal:
+
 ```bash
 # For iTerm2:
 killall iTerm2
@@ -298,6 +347,7 @@ tccutil reset LocationServices com.apple.Terminal
 ```
 
 **For "NoneType" authorization errors:**
+
 - This has been fixed in the latest version
 - Update to the latest version from the main branch
 - The tool now handles None authorization status gracefully
@@ -309,17 +359,23 @@ tccutil reset LocationServices com.apple.Terminal
 **Cause:** No valid WPA handshake was captured in the pcap file.
 
 **Solutions:**
+
 1. Ensure clients are connected to the target network (handshakes are captured during client connection)
 2. Enable deauthentication with `-d` flag to force reconnections:
+
    ```bash
    ./airjack -d
    ```
+
 3. Wait longer for clients to naturally connect/reconnect
 4. Use verbose mode to see more details:
+
    ```bash
    ./airjack -v
    ```
+
 5. Verify the capture file exists and has data:
+
    ```bash
    ls -lh capture.pcap
    ```
@@ -331,6 +387,7 @@ tccutil reset LocationServices com.apple.Terminal
 **Cause:** Some network entries return invalid BSSID data.
 
 **Status:** Fixed in the latest version (commit 221deb8)
+
 - Networks with invalid BSSID are now automatically skipped
 - Update to the latest version if you encounter this issue
 
@@ -350,6 +407,7 @@ tccutil reset LocationServices com.apple.Terminal
 ```
 
 Make sure external tools are executable:
+
 ```bash
 chmod +x /usr/local/bin/airsnare
 ```
@@ -362,13 +420,17 @@ chmod +x /usr/local/bin/airsnare
 
 **Solution:**
 Check tool paths and install if missing:
+
 ```bash
 # Check if tools are installed
 which hashcat
 which hcxpcapngtool
 
 # Install via Homebrew
-brew install hashcat hcxtools
+brew install hashcat
+
+# hcxtools: see "hcxtools on macOS" below — plain `brew install hcxtools`
+# no longer works on macOS.
 
 # Build AirSnare
 git clone https://github.com/rtulke/airsnare.git
@@ -376,6 +438,7 @@ cd airsnare && make && make install
 ```
 
 Or specify custom paths:
+
 ```bash
 ./airjack --hashcat-path /custom/path/hashcat \
           --airsnare-path /custom/path/airsnare
@@ -383,9 +446,59 @@ Or specify custom paths:
 
 ---
 
+#### 7. hcxtools on macOS
+
+**Problem:** `brew install hcxtools` fails with `hcxtools: Linux is required for this software.`
+
+**Cause:** This is not a transient install error. Upstream hcxtools explicitly
+dropped macOS support ("Unsupported: Windows OS, macOS, Android, emulators or
+wrappers!"), and Homebrew's formula now encodes that as a hard
+`depends_on :linux`, with no macOS bottle. `brew install hcxtools` will never
+succeed on macOS going forward.
+
+**Good news:** AirJack only needs `hcxpcapngtool` (the pcap → hashcat-22000
+converter) from that project, and it still builds and runs correctly on
+macOS from source — only Homebrew's formula-level gate blocks it, not an
+actual platform limitation in the tool itself.
+
+**Solution 1 (automatic):** `install.sh` now detects the `brew install
+hcxtools` failure and builds `hcxpcapngtool` from source automatically,
+installing it to `/usr/local/bin`. Just re-run the installer.
+
+**Solution 2 (manual source build):**
+
+```bash
+brew install pkgconf openssl@4 curl zlib-ng-compat
+git clone --depth 1 https://github.com/ZerBea/hcxtools.git
+cd hcxtools
+export PKG_CONFIG_PATH="$(brew --prefix openssl@4)/lib/pkgconfig:$(brew --prefix curl)/lib/pkgconfig:$(brew --prefix zlib-ng-compat)/lib/pkgconfig:$PKG_CONFIG_PATH"
+make hcxpcapngtool hcxhash2cap
+
+# System-wide (requires sudo):
+sudo install -m 755 ./hcxpcapngtool /usr/local/bin/hcxpcapngtool
+
+# Or, without sudo, to a user-writable location AirJack also checks:
+mkdir -p ~/.local/bin
+install -m 755 ./hcxpcapngtool ~/.local/bin/hcxpcapngtool
+```
+
+Verify it works:
+
+```bash
+hcxpcapngtool --version
+```
+
+**Solution 3:** Run `hcxpcapngtool` inside a Linux container/VM (e.g.
+Docker, colima, UTM) just for the pcap → hc22000 conversion step — capture
+with AirSnare/zizzania still happens natively on macOS; only this one
+conversion needs to cross into the container.
+
+---
+
 ### Getting Help
 
 If you encounter issues not covered here:
+
 1. Check existing [GitHub Issues](https://github.com/rtulke/AirJack/issues)
 2. Run with verbose flag `-v` for detailed output
 3. Open a new issue with:
@@ -397,6 +510,7 @@ If you encounter issues not covered here:
 ### Troubleshooting: Stuck in Monitor Mode (macOS)
 
 If your Wi-Fi interface gets stuck in monitor mode or you cannot reconnect to your normal network on macOS, use the helper script `connect.py`:
+
 - Scans available networks and lets you select one by ID to reconnect.
 - Tries stored credentials first; prompts for password if needed.
 - Can disable monitor mode and re-enable Wi-Fi power.

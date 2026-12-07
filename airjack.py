@@ -524,6 +524,10 @@ def find_tool_path(tool_name: str, manual_locations: List[str] = None) -> Option
     elif tool_name == 'hcxpcapngtool':
         manual_paths.extend([
             '/usr/local/bin/hcxpcapngtool',
+            # Homebrew's hcxtools formula dropped macOS support (it now hard-
+            # requires Linux), so a source build is the typical path on macOS;
+            # ~/.local/bin is the common no-sudo install target for that.
+            join(expanduser('~'), '.local', 'bin', 'hcxpcapngtool'),
         ])
 
     # 3. Check each manual location
@@ -1653,7 +1657,9 @@ class WiFiCracker:
 
         # hcxpcapngtool converts pcap → hashcat-22000; detect early so the error
         # is shown at startup rather than after a 10-minute capture session.
-        self.hcxpcapngtool_path = shutil.which('hcxpcapngtool') or 'hcxpcapngtool'
+        # Uses find_tool_path (not just PATH) because on macOS it is commonly a
+        # manual source build rather than a Homebrew install (see README).
+        self.hcxpcapngtool_path = find_tool_path('hcxpcapngtool') or 'hcxpcapngtool'
 
         # Validate tool paths if not in dry_run mode
         if not self.args.dry_run:
@@ -1679,8 +1685,8 @@ class WiFiCracker:
 
             # Check hcxpcapngtool separately — it is only needed after capture,
             # but missing it wastes the entire capture session.
-            if not shutil.which('hcxpcapngtool'):
-                missing_tools.append("hcxpcapngtool (from hcxtools): not found in PATH")
+            if not is_executable(self.hcxpcapngtool_path):
+                missing_tools.append(f"hcxpcapngtool (from hcxtools): {self.hcxpcapngtool_path}")
 
             if missing_tools:
                 self.log.error("Missing required tools:")
@@ -1688,7 +1694,10 @@ class WiFiCracker:
                     self.log.error(f"  - {tool}")
                 self.log.error("")
                 self.log.error("Solutions:")
-                self.log.error("  brew tap rtulke/airsnare && brew install airsnare hashcat hcxtools")
+                self.log.error("  brew tap rtulke/airsnare && brew install airsnare hashcat")
+                self.log.error("  hcxtools no longer supports macOS via Homebrew (upstream dropped")
+                self.log.error("  macOS; the formula now requires Linux) — build hcxpcapngtool from")
+                self.log.error("  source instead, see README.md 'hcxtools on macOS'.")
                 if not self.args.ignore_missing:
                     sys.exit(1)
 
