@@ -259,18 +259,31 @@ install_zizzania() {
 install_airsnare() {
     if ask_continue "Install AirSnare - required for handshake capture?"; then
         print_message "Installing AirSnare via Homebrew tap..."
-        brew tap rtulke/airsnare
+        # Guarded with `|| true` throughout: recent Homebrew versions refuse
+        # third-party taps by default ("Refusing to load formula
+        # rtulke/airsnare/airsnare from untrusted tap"), and under `set -e` an
+        # unguarded failure here would abort the whole installer before it
+        # ever reaches install_zizzania below — the fallback capture backend.
+        brew tap rtulke/airsnare || true
+
         if brew list airsnare &> /dev/null; then
             brew upgrade airsnare || true
         else
-            brew install airsnare
+            brew install airsnare || true
         fi
 
-        AIRSNARE_PATH="$(brew --prefix airsnare)/bin/airsnare"
-        if [ -x "$AIRSNARE_PATH" ]; then
+        AIRSNARE_PATH="$(brew --prefix airsnare 2>/dev/null)/bin/airsnare" || AIRSNARE_PATH=""
+        if [ -n "$AIRSNARE_PATH" ] && [ -x "$AIRSNARE_PATH" ]; then
             print_success "AirSnare installed at $AIRSNARE_PATH"
         else
-            print_error "AirSnare installation failed."
+            print_warning "AirSnare installation failed or was skipped."
+            print_warning "If that's Homebrew's tap-trust gate (\"Refusing to load formula"
+            print_warning "rtulke/airsnare/airsnare from untrusted tap\"), it's not a build"
+            print_warning "problem. Review the formula yourself, then run:"
+            print_warning "  brew trust --formula rtulke/airsnare/airsnare"
+            print_warning "if you want AirSnare specifically. Otherwise this installer"
+            print_warning "continues and builds zizzania from source next, as an"
+            print_warning "alternative capture backend that needs no Homebrew tap."
             return 1
         fi
     fi
@@ -593,7 +606,7 @@ main() {
                 ;;
             airsnare)
                 setup_homebrew
-                install_airsnare
+                install_airsnare || true
                 ;;
             zizzania)
                 setup_homebrew
@@ -620,8 +633,11 @@ main() {
                 setup_homebrew
                 install_python
                 install_tools
-                install_airsnare
-                
+                # || true: a refused/failed AirSnare install must not abort
+                # the script before install_zizzania (the fallback backend)
+                # gets a chance to run — see install_airsnare for why.
+                install_airsnare || true
+
                 # Download and install AirJack
                 clone_repo
                 install_zizzania
@@ -644,8 +660,11 @@ main() {
         setup_homebrew
         install_python
         install_tools
-        install_airsnare
-        
+        # || true: a refused/failed AirSnare install must not abort the
+        # script before install_zizzania (the fallback backend) gets a
+        # chance to run — see install_airsnare for why.
+        install_airsnare || true
+
         # Download and install AirJack
         clone_repo
         install_zizzania

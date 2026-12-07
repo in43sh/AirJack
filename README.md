@@ -495,6 +495,56 @@ conversion needs to cross into the container.
 
 ---
 
+#### 8. "Refusing to load formula ... from untrusted tap" (AirSnare)
+
+**Problem:** `brew install airsnare` fails with:
+
+```text
+Error: Refusing to load formula rtulke/airsnare/airsnare from untrusted tap rtulke/airsnare.
+Run `brew trust --formula rtulke/airsnare/airsnare` or `brew trust rtulke/airsnare` to trust it.
+```
+
+**Cause:** Homebrew added a tap-trust gate that refuses to load formulae
+from third-party taps — including this project's own `rtulke/airsnare`
+tap — until you explicitly trust them. This is a Homebrew policy change,
+not an AirSnare or AirJack problem, and `install.sh` no longer lets a
+refusal here abort the rest of the install — it just skips AirSnare and
+moves on to build zizzania.
+
+**Solution 1 (use zizzania instead, no trust needed):** `install.sh`
+already builds zizzania from source as part of a normal install. To do it
+by hand:
+
+```bash
+brew install libpcap wget
+git clone https://github.com/cyrus-and/zizzania.git
+cd zizzania
+export LDFLAGS="-L$(brew --prefix libpcap)/lib"
+export CPPFLAGS="-I$(brew --prefix libpcap)/include"
+make -f config.Makefile   # fetches the generic dry-makefile build system
+make
+
+mkdir -p ~/zizzania/src
+install -m 755 src/zizzania ~/zizzania/src/zizzania   # path AirJack looks for
+```
+
+Verify it works, then run AirJack with it explicitly if needed:
+
+```bash
+~/zizzania/src/zizzania --help
+./airjack --capture-tool zizzania
+```
+
+**Solution 2 (trust the tap):** only if you've reviewed what the tap
+installs and want AirSnare specifically:
+
+```bash
+brew trust --formula rtulke/airsnare/airsnare   # single formula, not the whole tap
+brew install airsnare
+```
+
+---
+
 ### Getting Help
 
 If you encounter issues not covered here:
